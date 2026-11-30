@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图文小说阅读器 v1.3.0</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, sans-serif;
+        }
+        body {
+            background: #f7f7f7;
+            color: #222;
+            padding-bottom: 80px;
+        }
+        .top-bar {
+            position: sticky;
+            top:0;
+            background:#fff;
+            padding:12px;
+            display:flex;
+            gap:8px;
+            flex-wrap:wrap;
+            z-index:10;
+            box-shadow:0 1px 4px #0002;
+        }
+        button {
+            padding:8px 12px;
+            border:none;
+            border-radius:8px;
+            background:#4285f4;
+            color:white;
+            font-size:14px;
+        }
+        button.secondary {
+            background:#eee;
+            color:#222;
+        }
+        button.green {
+            background:#28a745;
+        }
+        .setting-panel {
+            background:#fff;
+            margin:10px;
+            padding:12px;
+            border-radius:10px;
+            display:none;
+        }
+        .setting-panel.show {
+            display:block;
+        }
+        .row {
+            margin:8px 0;
+        }
+        label {
+            display:block;
+            font-size:14px;
+            margin-bottom:4px;
+        }
+        input,textarea,select {
+            width:100%;
+            padding:8px;
+            border:1px solid #ddd;
+            border-radius:6px;
+        }
+        .content-wrap {
+            margin:12px;
+            background:#fff;
+            padding:16px;
+            border-radius:10px;
+            line-height:1.8;
+            font-size:17px;
+        }
+        .content-wrap img {
+            max-width:100%;
+            border-radius:8px;
+            margin:8px 0;
+        }
+        .tip {
+            font-size:13px;
+            color:#666;
+            margin-top:6px;
+        }
+        .loading {
+            color:#28a745;
+            padding:10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <button onclick="prevChapter()">上一章</button>
+        <button onclick="nextChapter()">下一章</button>
+        <button onclick="openSetting()">生图设置</button>
+        <button class="green" onclick="runGenerate()">生图提交</button>
+    </div>
+
+    <div class="setting-panel" id="setPanel">
+        <div class="row">
+            <label>A1111基础地址（局域网）</label>
+            <input id="sdUrl" value="http://192.168.x.x:7860" placeholder="例 http://192.168.1.100:7860">
+            <div class="tip">电脑启动SD时要加 --api --listen</div>
+        </div>
+        <div class="row">
+            <label>正向提示词</label>
+            <textarea id="posPrompt" rows="2">masterpiece, best quality, 1girl, soft light</textarea>
+        </div>
+        <div class="row">
+            <label>负面提示词</label>
+            <textarea id="negPrompt" rows="2">lowres, bad anatomy, bad hands, ugly, blurry</textarea>
+        </div>
+        <div class="row">
+            <label>采样器</label>
+            <select id="sampler">
+                <option>DPM++ 2M Karras</option>
+                <option>Euler a</option>
+                <option>DPM++ SDE Karras</option>
+            </select>
+        </div>
+        <div class="row">
+            <label>步数 <input type="number" id="steps" value="20"></label>
+        </div>
+        <div class="row">
+            <label>CFG <input type="number" id="cfg" value="7"></label>
+        </div>
+        <div class="row">
+            <label>宽 <input type="number" id="w" value="512"> 高 <input type="number" id="h" value="768"></label>
+        </div>
+        <button onclick="saveSet()">保存设置</button>
+    </div>
+
+    <div class="content-wrap" id="articleBox">
+        <p>在这里放入你的小说正文，选中文字点生图，自动把选中内容追加到正向词</p>
+    </div>
+    <div id="msgBox" class="loading"></div>
+
+<script>
+// 存储
+let cfg = JSON.parse(localStorage.getItem("sdCfg")) || {
+    sdUrl:"http://192.168.x.x:7860",
+    posPrompt:"masterpiece, best quality, 1girl, soft light",
+    negPrompt:"lowres, bad anatomy, bad hands, ugly, blurry",
+    sampler:"DPM++ 2M Karras",
+    steps:20,
+    cfg:7,
+    w:512,
+    h:768
+};
+document.getElementById("sdUrl").value = cfg.sdUrl;
+document.getElementById("posPrompt").value = cfg.posPrompt;
+document.getElementById("negPrompt").value = cfg.negPrompt;
+document.getElementById("sampler").value = cfg.sampler;
+document.getElementById("steps").value = cfg.steps;
+document.getElementById("cfg").value = cfg.cfg;
+document.getElementById("w").value = cfg.w;
+document.getElementById("h").value = cfg.h;
+
+function openSetting(){
+    const p = document.getElementById("setPanel");
+    p.classList.toggle("show");
+}
+function saveSet(){
+    cfg.sdUrl = document.getElementById("sdUrl").value;
+    cfg.posPrompt = document.getElementById("posPrompt").value;
+    cfg.negPrompt = document.getElementById("negPrompt").value;
+    cfg.sampler = document.getElementById("sampler").value;
+    cfg.steps = Number(document.getElementById("steps").value);
+    cfg.cfg = Number(document.getElementById("cfg").value);
+    cfg.w = Number(document.getElementById("w").value);
+    cfg.h = Number(document.getElementById("h").value);
+    localStorage.setItem("sdCfg",JSON.stringify(cfg));
+    alert("✅ 设置已保存");
+}
+function getSelectText(){
+    const sel = window.getSelection();
+    return sel.toString().trim();
+}
+async function runGenerate(){
+    const selTxt = getSelectText();
+    let fullPos = cfg.posPrompt;
+    if(selTxt) fullPos += ", " + selTxt;
+    const msgBox = document.getElementById("msgBox");
+    msgBox.innerText = "⏳ 正在向本地SD发送绘图请求，请等待...";
+    const apiUrl = cfg.sdUrl + "/sdapi/v1/txt2img";
+    const payload = {
+        prompt: fullPos,
+        negative_prompt: cfg.negPrompt,
+        sampler_name: cfg.sampler,
+        steps: cfg.steps,
+        cfg_scale: cfg.cfg,
+        width: cfg.w,
+        height: cfg.h
+    };
+    try{
+        const res = await fetch(apiUrl,{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body: JSON.stringify(payload)
+        });
+        if(!res.ok) throw new Error("请求失败，检查SD是否开启--api --listen、IP是否正确、CORS插件");
+        const data = await res.json();
+        const b64img = data.images[0];
+        const imgHtml = `<img src="data:image/png;base64,${b64img}">`;
+        document.getElementById("articleBox").innerHTML += imgHtml;
+        msgBox.innerText = "✅ 图片生成成功，已插入正文";
+    }catch(e){
+        msgBox.innerText = "❌ 错误："+e.message+" 网页版大概率跨域，推荐打包APK";
+    }
+}
+// 章节简易占位，你后续自行扩展
+function prevChapter(){alert("上一章（自行扩展章节逻辑）");}
+function nextChapter(){alert("下一章（自行扩展章节逻辑）");}
+</script>
+</body>
+</html>
