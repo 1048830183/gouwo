@@ -1,0 +1,32 @@
+{
+  "name": "图文小说编辑器",
+  "short_name": "小说编辑器",
+  "description": "本地图文小说阅读与配图工具：导入TXT、章节目录跳转、插入图片、中英文生图提示词",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ee",
+  "theme_color": "#4472c4",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/192/3176/3176366.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3176/3176366.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3176/3176366.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
