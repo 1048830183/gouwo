@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6efe4">
+<title>SKan3.3‑增强备份版</title>
+<link rel="stylesheet" href="./css/reader.css">
+</head>
+<body>
+<!-- ========== 书架 ========== -->
+<div class="view show" id="shelfView">
+  <div class="shelf">
+    <div class="shelf-head">
+      <h2>书架</h2>
+      <span class="count" id="shelfCount"></span>
+      <span class="spacer"></span>
+      <button class="shelf-add" id="btnShelfAdd">＋ 导入书籍</button>
+    </div>
+    <div class="shelf-grid" id="shelfGrid"></div>
+  </div>
+</div>
+<!-- ========== 阅读 ========== -->
+<div class="view" id="readerView">
+  <div class="bgLayer" id="bgLayer"><div class="bgMask"></div></div>
+  <div class="reader" id="reader">
+    <div class="paper noBg" id="paper">
+      <div class="empty" id="empty">
+        还没有内容<br>
+        点底部「导入TXT」选一本书（乱码就切换编码后重新导入）<br>
+        长按选中一段文字，可直接生图并插在这段后面
+      </div>
+      <div id="content"></div>
+    </div>
+  </div>
+  <!-- 顶部工具条 -->
+  <div class="tbar top" id="topBar">
+    <button class="ibtn" id="btnBackShelf">←</button>
+    <span class="title" id="topTitle">阅读</span>
+    <button class="ibtn" id="btnToc">目录</button>
+    <button class="ibtn" id="btnMore">⋯</button>
+  </div>
+  <!-- 底部工具条 -->
+  <div class="tbar bottom" id="botBar">
+    <div class="brow">
+      <button class="ibtn" id="btnFontDown">A-</button>
+      <button class="ibtn" id="btnFontUp">A+</button>
+      <button class="ibtn" id="btnMode">夜间</button>
+      <button class="ibtn" id="btnLayout">排版</button>
+      <button class="ibtn" id="btnImport">导入</button>
+      <button class="ibtn on" id="btnGen">生图</button>
+    </div>
+    <div class="pbar">
+      <input type="range" id="progRange" min="0" max="100" value="0">
+      <span id="progTip">0%</span>
+    </div>
+  </div>
+</div>
+<!-- 顶部目录抽屉 -->
+<div class="sheet" id="tocSheet">
+  <div class="sheet-head"><h3>目录</h3><button class="ibtn" id="btnTocClose">关闭</button></div>
+  <div id="tocList"></div>
+</div>
+<!-- 更多菜单 -->
+<div class="sheet" id="moreSheet">
+  <div class="sheet-head"><h3>更多</h3><button class="ibtn" id="btnMoreClose">关闭</button></div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="field">
+      <label>文字编码（导入TXT时使用）</label>
+      <select id="encoding">
+        <option value="auto">自动识别</option>
+        <option value="utf-8">UTF-8</option>
+        <option value="gb18030">GBK / GB18030</option>
+      </select>
+    </div>
+    <button class="ibtn" id="btnClear">清空本书正文与插图</button>
+    <button class="ibtn" id="btnBackup">备份 / 恢复配置</button>
+  </div>
+</div>
+<!-- 配置备份 / 恢复 -->
+<div class="sheet" id="backupSheet">
+  <div class="sheet-head"><h3>配置备份与恢复</h3><button class="ibtn" id="btnBackupClose">关闭</button></div>
+  <div class="field">
+    <label>备份码（导出后复制保存到笔记；换浏览器/清数据后粘贴回来即可恢复）</label>
+    <textarea id="backupOut" readonly placeholder="点「生成备份码」后显示在这里"></textarea>
+  </div>
+  <div class="srow">
+    <button id="btnGenBackup">生成备份码</button>
+    <button id="btnCopyBackup">复制备份码</button>
+  </div>
+  <div class="field" style="margin-top:14px">
+    <label>粘贴备份码恢复配置</label>
+    <textarea id="backupIn" placeholder="把之前保存的备份码粘贴到这里"></textarea>
+  </div>
+  <div class="srow">
+    <button class="primary" id="btnRestoreBackup">导入并恢复</button>
+  </div>
+  <div class="tip">只备份生图参数、追加 Tag、LLM 接口与提示词、排版偏好；不含书籍正文和插图。</div>
+</div>
+<!-- 排版 / 背景 -->
+<div class="sheet" id="layoutSheet">
+  <div class="sheet-head"><h3>排版与背景</h3><button class="ibtn" id="btnLayoutClose">关闭</button></div>
+  <div class="sec-title">阅读配色</div>
+  <div class="swatches" id="swatches">
+    <button class="sw" data-theme="light" style="background:#fffdf8" title="米黄"></button>
+    <button class="sw" data-theme="white" style="background:#ffffff" title="纯白"></button>
+    <button class="sw" data-theme="green" style="background:#f3f8ee" title="护眼绿"></button>
+    <button class="sw" data-theme="pink" style="background:#fdf4f4" title="浅粉"></button>
+    <button class="sw" data-theme="sepia" style="background:#f8efdd" title="羊皮纸"></button>
+    <button class="sw" data-theme="night" style="background:#1a1c20" title="夜间"></button>
+  </div>
+  <div class="sec-title">背景图片</div>
+  <div class="sec-sub">导入一张照片作阅读背景，会自动压暗/提亮一层蒙版保证文字看得清</div>
+  <div class="bg-list" id="bgList"></div>
+  <div class="sec-title">背景清晰度</div>
+  <div class="bg-clear-row">
+    <input type="range" id="bgClear" min="0" max="100" value="70">
+    <span class="bg-clear-val" id="bgClearVal">70</span>
+  </div>
+  <div class="tip">数值越高背景图人物越清楚、颜色越鲜艳；越低蒙版越厚、背景越淡，文字更易读。</div>
+  <div class="sec-title">插图宽度</div>
+  <div class="field">
+    <select id="imgSize">
+      <option value="400">宽 400</option>
+      <option value="480" selected>宽 480</option>
+      <option value="640">宽 640</option>
+      <option value="800">宽 800</option>
+    </select>
+  </div>
+  <div class="sec-title">翻页方式</div>
+  <div class="field">
+    <select id="readModeSel">
+      <option value="scroll">上下滑动滚动（默认）</option>
+      <option value="tap">点击翻页（左/右半屏翻页，中间呼出菜单）</option>
+      <option value="slide">左右滑动翻页</option>
+    </select>
+  </div>
+  <div class="tip">点击翻页：点屏幕右侧下一页、左侧上一页；左右滑动：左滑下一页、右滑上一页。</div>
+</div>
+<!-- 生图面板 -->
+<div class="sheet" id="genSheet">
+  <div class="sheet-head">
+    <h3><span class="dot" id="genDot"></span>AI生图设置</h3>
+    <button class="ibtn" id="btnGenClose">关闭</button>
+  </div>
+  <div class="srow" style="margin-top:4px">
+    <button class="primary" id="btnGenGo">生成并插入到选中段落之后</button>
+    <button id="btnPreviewLlm">🌐 预览转换</button>
+  </div>
+  <div class="tip" style="margin-top:10px">开启 LLM 后，选段打开本面板会自动转成英文并填入下方输入框；点「预览转换」可单独查看转换结果，不绘图。</div>
+  <div class="field" style="margin-top:12px">
+    <label>正向提示词（本次画面描述）</label>
+    <textarea id="genPrompt" placeholder="例如：1girl, long black hair, school uniform, classroom, sunlight"></textarea>
+  </div>
+  <div class="field">
+    <label class="append-label">正向追加Tag（每次自动拼到末尾）</label>
+    <textarea id="genPromptAppend" placeholder="masterpiece, best quality, ultra‑detailed"></textarea>
+  </div>
+  <div class="field">
+    <label class="append-label">反向追加Tag（每次自动拼到末尾）</label>
+    <textarea id="genNegAppend" placeholder="extra fingers, missing fingers, watermark"></textarea>
+  </div>
+  <div class="sec-title">生成参数</div>
+  <div class="field row‑inline">
+    <div>
+      <label>步数（推荐 25–35）</label>
+      <input type="number" id="genSteps" min="1" max="40" step="1" value="28">
+    </div>
+    <div>
+      <label>CFG Scale（推荐 3–5）</label>
+      <input type="number" id="genCfg" min="1" max="10" step="0.5" value="4.5">
+    </div>
+  </div>
+  <div class="field row‑inline">
+    <div>
+      <label>采样器 sampleMethod</label>
+      <select id="genSampler">
+        <option value="euler">euler</option>
+        <option value="dpmpp_2m" selected>dpmpp_2m</option>
+        <option value="dpmpp_sde">dpmpp_sde</option>
+        <option value="ddim">ddim</option>
+        <option value="plms">plms</option>
+        <option value="heun">heun</option>
+        <option value="lms">lms</option>
+      </select>
+    </div>
+    <div>
+      <label>调度 schedule</label>
+      <select id="genSchedule">
+        <option value="default">default</option>
+        <option value="karras" selected>karras</option>
+      </select>
+    </div>
+  </div>
+  <div class="field row‑inline">
+    <div>
+      <label>宽度</label>
+      <input type="number" id="genWidth" min="128" max="1024" step="16" value="576">
+    </div>
+    <div>
+      <label>高度</label>
+      <input type="number" id="genHeight" min="128" max="1024" step="16" value="1024">
+    </div>
+  </div>
+  <div class="field row‑inline">
+    <div>
+      <label>种子（留空随机）</label>
+      <input id="genSeed" placeholder="-1" autocomplete="off">
+    </div>
+    <div class="field" style="margin:0;display:flex;align‑items:flex‑end">
+      <label class="chk"><input type="checkbox" id="genFace" checked> 追加面部补全标签</label>
+    </div>
+  </div>
+  <div class="field" style="margin‑top:12px">
+    <label>AnimaBridge 服务地址</label>
+    <input id="genApi" placeholder="http://127.0.0.1:7860" autocomplete="off">
+  </div>
+  <div class="srow">
+    <button id="btnTest" class="btn‑test‑short">测试连接</button>
+  </div>
+</div>
+<!-- LLM 设置 -->
+<div class="sheet" id="llmSheet">
+  <div class="sheet‑head"><h3>提示词优化（LLM）</h3><button class="ibtn" id="btnLlmClose">关闭</button></div>
+  <div class="field">
+    <label class="chk"><input type="checkbox" id="llmEnable"> 启用：选中文字先交给 LLM 转成英文绘画提示词</label>
+  </div>
+  <div class="tip" style="margin‑top:0">关闭或调用失败时，直接用选中的中文原文生图，不影响出图。</div>
+  <div class="field" style="margin‑top:12px">
+    <label>接口地址（OpenAI 兼容，可只填到域名，自动补全）</label>
+    <input id="llmUrl" placeholder="https://api.deepseek.com/v1/chat/completions" autocomplete="off">
+  </div>
+  <div class="field">
+    <label>API Key</label>
+    <input id="llmKey" placeholder="sk‑..." autocomplete="off">
+  </div>
+  <div class="field">
+    <label>模型名</label>
+    <input id="llmModel" placeholder="gpt‑4o‑mini" autocomplete="off">
+  </div>
+  <div class="field">
+    <label>系统提示词（可改风格）</label>
+    <textarea id="llmSys"></textarea>
+  </div>
+  <div class="srow">
+    <button id="btnLlmTest">测试调用</button>
+    <button class="primary" id="btnLlmSave">保存</button>
+  </div>
+  <div class="tip">填写后点保存即可；调用超时或报错会自动降级用原文生图。</div>
+</div>
+<!-- 选区浮菜单 -->
+<div class="sel‑menu" id="selMenu">
+  <div class="mi" data‑act="gen"><span class="ico">🎨</span>生图（插在这段后）</div>
+  <div class="mi" data‑act="genset"><span class="ico">✎</span>改提示词再生成</div>
+  <div class="mi" data‑act="img"><span class="ico">🖼</span>插入图片</div>
+  <div class="mi" data‑act="copy"><span class="ico">⧉</span>复制</div>
+  <div class="mi" data‑act="close"><span class="ico">✕</span>取消</div>
+</div>
+<div class="mask" id="mask" style="position:fixed;inset:0;background:rgba(0,0,0,.35);z‑index:50;display:none"></div>
+<input type="file" id="fileTxt" accept=".txt,text/plain" multiple hidden>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileBg" accept="image/*" hidden>
+<div id="toast"></div>
+
+<!-- JS模块引入顺序不能乱！先工具，再业务，最后app初始化 -->
+<script src="./js/utils.js"></script>
+<script src="./js/shelf.js"></script>
+<script src="./js/reader.js"></script>
+<script src="./js/import.js"></script>
+<script src="./js/select.js"></script>
+<script src="./js/generate.js"></script>
+<script src="./js/llm.js"></script>
+<script src="./js/backup.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
