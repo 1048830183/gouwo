@@ -1,0 +1,13 @@
+{
+  "name": "sreader",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^4.21.0",
+    "sqlite3": "^5.1.7",
+    "cors": "^2.8.5"
+  },
+  "scripts": {
+    "start": "node backend/index.js"
+  }
+}
